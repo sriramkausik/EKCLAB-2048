@@ -1,0 +1,37 @@
+Pre-req:
+Install Kubectl
+Install EKSctl
+Install aws cli
+
+Install using Fargate:
+eksctl create cluster --name demo-cluster --region us-east-1 --fargate
+
+Create Fargate profile and associate with a namespace :
+eksctl create fargateprofile     --cluster demo-cluster     --region us-east-1     --name alb-sample-app     --namespace game-2048
+
+
+Kubectl apply:
+kubectl apply -f https://raw.githubusercontent.com/kubernetes-sigs/aws-load-balancer-controller/v2.5.4/docs/examples/2048/2048_full.yaml
+kubetctl get pods -n game-2048
+
+Associate OIDC connector: //For one cluster and not based on namespace.
+eksctl utils associate-iam-oidc-provider --cluster demo-cluster --approve
+
+Create an IAM policy: //Created in IAM
+curl -O https://raw.githubusercontent.com/kubernetes-sigs/aws-load-balancer-controller/v2.11.0/docs/install/iam_policy.json
+aws iam create-policy     --policy-name AWSLoadBalancerControllerIAMPolicy     --policy-document file://iam_policy.json
+
+Create IAM Role and service account: //Based on Namespace
+eksctl create iamserviceaccount   --cluster=demo-cluster   --namespace=alb-sample-app   --name=aws-load-balancer-controller   --role-name AmazonEKSLoadBalancerControllerRole --attach-policy-arn=arn:aws:iam::822849401718:policy/AWSLoadBalancerControllerIAMPolicy  --approve
+
+Helm: //Based on Namespace
+helm repo add eks_2 https://aws.github.io/eks-charts
+helm repo update eks_2
+
+helm install aws-load-balancer-controller eks_2/aws-load-balancer-controller -n game-2048  --set clusterName=demo-cluster  --set serviceAccount.create=false --set serviceAccount.name=aws-load-balancer-controller   --set region=us-east-1   --set vpcId=vpc-01fc3bf89a3daad3c
+
+Check ALB:
+kubectl get deployment -n game-2048 aws-load-balancer-controller -w
+
+Go to ALB in AWS:
+Check if ALB is created.
